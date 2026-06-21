@@ -1,0 +1,127 @@
+RK3588 hyper web pipeline commands
+=================================
+
+Local merged project:
+C:\Users\ZgZhi\Desktop\work\rk3588_workbench
+
+
+1. Start local web relay server and PC decode listener on Windows PC
+-------------------------------------------------------------------
+Open PowerShell:
+
+cd C:\Users\ZgZhi\Desktop\work\rk3588_workbench\local_web
+D:\Z-Anaconda3\envs\lemon\python.exe .\start_workbench.py
+
+Enter the board SSH password when prompted. For the NPU sudo password, press
+Enter if it is the same as the SSH password.
+
+Open in browser:
+http://127.0.0.1:8000
+
+Board Monitor controls:
+
+- Update: upload current board Python/C++ sources and run an incremental build.
+- Restart: restart the already installed worker and persistent compressor.
+- Stop: stop the complete worker process tree.
+
+
+2. Optional manual PC hyper decode listener
+------------------------------------------
+Normally start_workbench.py already starts this. Use this only if you start the
+web server manually:
+
+cd C:\Users\ZgZhi\Desktop\work\rk3588_workbench\local_web\pc_decoder
+D:\Z-Anaconda3\envs\lemon\python.exe .\pc_client_hyper.py
+
+
+3. Board files needed on RK3588
+-------------------------------
+Sync this local directory to the board:
+
+C:\Users\ZgZhi\Desktop\work\rk3588_workbench\board_hyper
+
+Recommended board path:
+
+/home/elf/Desktop/board_hyper
+
+The board path should contain:
+
+rk3588_hyper_client.py
+CMakeLists.txt
+src/
+include/
+third_party/rknn_include/
+build/rknn_hyper_ms_compress
+encode.rknn or analysis_hyper_ms_nano_qat8_full_512x512_fp16.rknn
+encode.json or hyper_ms_nano_qat8_full_entropy_params.json
+
+
+4. Build hyper compressor on RK3588 if needed
+--------------------------------------------
+Run on RK3588:
+
+cd /home/elf/Desktop/board_hyper/board
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j4
+
+
+5. Manual hyper worker command on RK3588
+---------------------------------------
+Normally you do not need this after the web Restart Worker button works.
+
+cd /home/elf/Desktop/board_hyper
+export SERVER_URL=http://192.168.137.1:8000
+export BOARD_IP=192.168.137.3
+export NPU_SUDO_PASSWORD=<board-sudo-password>
+python3 rk3588_hyper_client.py worker --server-url http://192.168.137.1:8000 --board-ip 192.168.137.3 --metrics-interval 0.2 --npu-sudo-password <board-sudo-password> --core-masks 0,1,2 --workers-per-core 4 --image-workers 2 --queue-depth 128 --tile-overlap 4 --crop-workers 4 --entropy-workers 6 --y-entropy gaussian-rans --zlib-level 6 --entropy-effort balanced --package-gzip-level 3 --upload-workers 1 --max-pending-uploads 4
+
+
+6. NPU scheduling
+-----------------
+Default hyper scheduling:
+
+--core-masks 0,1,2 --workers-per-core 4 --image-workers 2 --queue-depth 128 --tile-overlap 4 --crop-workers 4 --entropy-workers 6 --y-entropy gaussian-rans --zlib-level 6 --entropy-effort balanced --package-gzip-level 3 --upload-workers 1 --max-pending-uploads 4
+
+If the board becomes unstable or gets SIGKILL, lower it:
+
+--workers-per-core 1 --queue-depth 8
+
+The default uses fixed Core0/Core1/Core2 scheduling with four RKNN contexts per
+core, for 12 NPU workers in total. The board worker also prefetches one source
+image while the current image is on the NPU, then packages and uploads completed
+HMS output in the background. Two image workers feed a persistent C++ compressor,
+so the 12 RKNN contexts are initialized once and the next image can use the NPU
+while the previous image finishes CPU entropy work. OpenCV decode and tile setup
+complete before the next image waits for
+the NPU handoff.
+
+
+9. Local files
+--------------
+Source images stay in files/source and decoded images stay in files/restored.
+HMS packages stay in files/pending until decode succeeds. Failed or stopped
+decodes keep their package. PC extraction and decoder output use system temp
+and no longer create new pc_hyper_work_dir task/output folders.
+
+
+7. Check RK3588 NPU 3-core load manually
+---------------------------------------
+Run on RK3588:
+
+echo <board-sudo-password> | sudo -S cat /sys/kernel/debug/rknpu/load
+
+Or refresh every 1 second:
+
+watch -n 1 "echo <board-sudo-password> | sudo -S cat /sys/kernel/debug/rknpu/load"
+
+
+8. Stop running processes
+-------------------------
+Windows PowerShell or RK3588 terminal:
+
+Ctrl + C
+
+If Windows port 8000 is still occupied:
+
+netstat -ano | findstr :8000
+taskkill /PID <PID> /F

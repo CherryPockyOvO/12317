@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RK3588 Compression Workbench</title>
+    <link rel="stylesheet" href="/static/style.css?v=20260618-batches-stop-001">
+</head>
+<body>
+    <header class="topbar">
+        <div>
+            <h1>RK3588 Compression Workbench</h1>
+            <p>Folder upload, 512 x 512 board compression, PC decode, live render.</p>
+        </div>
+        <div class="connection-status">
+            <span class="status-dot" id="ws-status-dot"></span>
+            <span id="ws-status-text">Connecting</span>
+        </div>
+    </header>
+
+    <nav class="view-tabs" role="tablist" aria-label="Workbench views">
+        <button class="view-tab active" type="button" role="tab" aria-selected="true" data-view="live">Current</button>
+        <button class="view-tab" type="button" role="tab" aria-selected="false" data-view="history">History</button>
+        <button class="view-tab" type="button" role="tab" aria-selected="false" data-view="logs">Logs</button>
+    </nav>
+
+    <section class="view-panel active" id="view-live">
+    <main class="app-layout">
+        <section class="workspace">
+            <section class="tool-panel">
+                <div class="panel-heading">
+                    <div>
+                        <h2>Folder Queue</h2>
+                        <p id="folder-summary">No folder selected</p>
+                    </div>
+                    <div class="upload-actions">
+                        <label class="button secondary" for="folder-input">Choose Folder</label>
+                        <input id="folder-input" type="file" webkitdirectory directory multiple accept="image/*" hidden>
+                        <button class="button primary" id="btn-upload" disabled>Upload Queue</button>
+                        <button class="button secondary" id="btn-retry-errors">Retry Errors</button>
+                        <button class="button secondary" id="btn-clear-errors">Clear Errors</button>
+                    </div>
+                </div>
+
+                <div class="stat-strip">
+                    <div>
+                        <span class="stat-label">Selected</span>
+                        <strong id="selected-count">0</strong>
+                    </div>
+                    <div>
+                        <span class="stat-label">Queued</span>
+                        <strong id="queued-count">0</strong>
+                    </div>
+                    <div>
+                        <span class="stat-label">Errors</span>
+                        <strong id="error-count">0</strong>
+                    </div>
+                    <div>
+                        <span class="stat-label">Completed</span>
+                        <strong id="completed-count">0</strong>
+                    </div>
+                    <div>
+                        <span class="stat-label">Folder</span>
+                        <strong id="batch-id">-</strong>
+                    </div>
+                </div>
+            </section>
+
+            <section class="results-panel">
+                <div class="panel-heading compact">
+                    <div>
+                        <h2>Current Images</h2>
+                        <p id="global-status-msg">Waiting for folder upload</p>
+                    </div>
+                    <button class="button danger" id="btn-stop-all-tasks">Stop All</button>
+                </div>
+                <div class="empty-state" id="empty-state">No active image tasks.</div>
+                <div class="image-grid" id="task-grid"></div>
+            </section>
+        </section>
+
+        <aside class="monitor-panel">
+            <section class="monitor-card">
+                <div class="monitor-heading">
+                    <div>
+                        <h2>Board Monitor</h2>
+                        <p id="board-ip">192.168.137.3</p>
+                    </div>
+                    <span class="board-state" id="board-state">offline</span>
+                </div>
+                <div class="board-actions">
+                    <button class="button secondary" id="btn-restart-board" title="Restart the installed worker">Restart</button>
+                    <button class="button" id="btn-update-board" title="Upload sources and run an incremental board build">Update</button>
+                    <button class="button danger" id="btn-stop-board" title="Stop the worker and persistent compressor">Stop</button>
+                    <span id="board-control-status">-</span>
+                </div>
+
+                <div class="trend-block">
+                    <div class="trend-heading">
+                        <strong>System Load</strong>
+                        <div class="trend-values">
+                            <span class="legend-key cpu">CPU <b id="cpu-value">-</b></span>
+                            <span class="legend-key memory">Memory <b id="memory-value">-</b></span>
+                        </div>
+                    </div>
+                    <canvas class="trend-canvas" id="system-chart"></canvas>
+                </div>
+
+                <div class="trend-block">
+                    <div class="trend-heading stacked">
+                        <strong>NPU Cores</strong>
+                        <div class="trend-values npu-legend">
+                            <span class="legend-key core0">Core0 <b id="npu-core-0-value">-</b></span>
+                            <span class="legend-key core1">Core1 <b id="npu-core-1-value">-</b></span>
+                            <span class="legend-key core2">Core2 <b id="npu-core-2-value">-</b></span>
+                        </div>
+                    </div>
+                    <canvas class="trend-canvas npu-chart" id="npu-chart"></canvas>
+                </div>
+
+                <div class="hardware-trends">
+                    <div class="trend-block compact-trend">
+                        <div class="trend-heading">
+                            <span>Temperature</span>
+                            <strong id="temp-value">-</strong>
+                        </div>
+                        <canvas class="trend-canvas mini-chart" id="temperature-chart"></canvas>
+                    </div>
+                    <div class="trend-block compact-trend">
+                        <div class="trend-heading">
+                            <span>NPU Freq</span>
+                            <strong id="npu-freq-value">-</strong>
+                        </div>
+                        <canvas class="trend-canvas mini-chart" id="frequency-chart"></canvas>
+                    </div>
+                </div>
+
+                <div class="monitor-details monitor-footer">
+                    <div>
+                        <span>Last Seen</span>
+                        <strong id="board-last-seen">-</strong>
+                    </div>
+                </div>
+            </section>
+
+            <section class="monitor-card compact-card">
+                <h2>Current Task</h2>
+                <div class="task-focus">
+                    <span id="focus-task">-</span>
+                    <strong id="focus-status">idle</strong>
+                </div>
+                <div class="monitor-details">
+                    <div>
+                        <span>Encode</span>
+                        <strong id="focus-encode">-</strong>
+                    </div>
+                    <div>
+                        <span>Decode</span>
+                        <strong id="focus-decode">-</strong>
+                    </div>
+                    <div>
+                        <span>Payload</span>
+                        <strong id="focus-size">-</strong>
+                    </div>
+                </div>
+            </section>
+        </aside>
+    </main>
+    </section>
+
+    <section class="view-panel" id="view-history" hidden>
+        <main class="single-view">
+            <section class="results-panel">
+                <div class="panel-heading compact">
+                    <div>
+                        <h2>History</h2>
+                        <p id="history-summary">Loading local restored images</p>
+                    </div>
+                    <button class="button secondary" id="btn-refresh-history">Refresh</button>
+                </div>
+                <div class="empty-state" id="history-empty">No restored images found.</div>
+                <div class="history-grid" id="history-grid"></div>
+            </section>
+        </main>
+    </section>
+
+    <section class="view-panel" id="view-logs" hidden>
+        <main class="single-view">
+            <section class="monitor-card log-card">
+                <div class="log-heading">
+                    <div>
+                        <h2>Board Log</h2>
+                        <p>Live output from rk3588_worker.log</p>
+                    </div>
+                    <button class="button secondary small" id="btn-refresh-log">Refresh</button>
+                </div>
+                <pre id="board-log">Waiting for worker log</pre>
+            </section>
+        </main>
+    </section>
+
+    <script src="/static/app.js?v=20260618-batches-stop-001"></script>
+</body>
+</html>

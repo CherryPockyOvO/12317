@@ -1,0 +1,50 @@
+# 排除權重與日誌
+checkpoints_*/
+*.pt
+*.log
+
+# 排除數據與圖片
+data/
+*.jpg
+*.png
+*.mp4
+*.cnz
+*.bin
+*.hms
+*.npz
+*.npy
+*.onnx
+*.rknn
+entropy_params.json
+entropy_params2.json
+entropy_params_*.json
+*.decode_manifest.json
+out_cnz/
+roundtrip/
+dist/
+
+# 排除 Python 緩存
+__pycache__/
+.DS_Store
+*.pyc
+
+# 排除 C++ 構建產物
+cpp/build/
+detail/cpp/build/
+hyper/cpp/build/
+
+# 子項目本地產物
+_legacy_root_backup/
+detail/artifacts/
+hyper/artifacts/
+detail/checkpoints*/
+hyper/checkpoints*/
+detail/out*/
+hyper/out*/
+detail/roundtrip*/
+hyper/roundtrip*/
+
+# Local workbench runtime files
+local_web/files/
+local_web/cloud_server/storage/
+local_web/compressai/pc_hyper_work_dir/

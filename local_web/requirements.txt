@@ -1,0 +1,14 @@
+torch
+lpips
+numpy
+onnx
+onnxruntime
+Pillow
+requests
+fastapi
+uvicorn
+python-multipart
+websocket-client
+tqdm
+datasets
+paramiko
